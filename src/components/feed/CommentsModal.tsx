@@ -1,10 +1,12 @@
 import Avatar from '@/components/Avatar';
+import CommentVideoReplies from '@/components/feed/CommentVideoReplies';
 import KlipyKeyboard from '@/components/feed/KlipyKeyboard';
 import LinkifiedCaption from '@/components/feed/LinkifiedCaption';
 import { ReportModal } from '@/components/ReportModal';
 import { PressableHaptics } from '@/components/ui/PressableHaptics';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useFeatureFlag } from '@/hooks/useServerConfig';
+import { commentReplyRouteParams } from '@/types/commentVideoReply';
 import { useAuthStore } from '@/utils/authStore';
 import {
     commentDelete,
@@ -101,6 +103,7 @@ export default function CommentsModal({ visible, item, onClose, navigation, onNa
     const isDark = colorScheme === 'dark';
     const [showKlipy, setShowKlipy] = useState(false);
     const hasKlipy = useFeatureFlag('hasKlipy');
+    const hasVideoReplies = useFeatureFlag('hasCommentVideoReplies');
 
     const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteQuery({
         queryKey: ['videoComments', item?.id],
@@ -536,6 +539,37 @@ export default function CommentsModal({ visible, item, onClose, navigation, onNa
         setComment('');
     };
 
+    const handleVideoReply = (target: any) => {
+        if (!target?.id || target.tombstone) return;
+
+        const params = commentReplyRouteParams({
+            replyCommentId: String(target.id),
+            replyVideoId: String(item.id),
+            replyAccountId: String(target.account?.id ?? ''),
+            replyUsername: target.account?.username ?? '',
+            replyAvatar: target.account?.avatar ?? '',
+            replyCaption: target.caption ?? '',
+            replyHasMedia: target.media_count > 0 ? '1' : '0',
+        });
+
+        setReplyingTo(null);
+        setComment('');
+        onNavigate?.();
+        onClose();
+        router.push({
+            pathname: '/private/video/reply/[id]',
+            params: { id: String(target.id), ...params },
+        });
+    };
+
+    const handleOpenVideoReply = (video: any) => {
+        if (!video?.id || !video?.account?.id) return;
+
+        onNavigate?.();
+        onClose();
+        router.push(`/private/profile/feed/${video.id}?profileId=${video.account.id}`);
+    };
+
     const handleCloseReportModal = () => {
         setShowReport(false);
         onClose();
@@ -732,6 +766,14 @@ export default function CommentsModal({ visible, item, onClose, navigation, onNa
                     {comment.media?.[0]?.provider === 'klipy' && (
                         <KlipyMedia media={comment.media[0]} maxWidth={SCREEN_WIDTH - 110} />
                     )}
+                    {hasVideoReplies && !comment.tombstone && comment.video_replies > 0 && (
+                        <CommentVideoReplies
+                            videoId={item.id}
+                            commentId={comment.id}
+                            count={comment.video_replies}
+                            onOpen={handleOpenVideoReply}
+                        />
+                    )}
                     <View style={tw`flex-row mt-2 gap-4`}>
                         {comment.replies > 0 && (
                             <PressableHaptics onPress={() => toggleReplies(comment.id)}>
@@ -908,16 +950,31 @@ export default function CommentsModal({ visible, item, onClose, navigation, onNa
                     {replyingTo && (
                         <View
                             style={tw`flex-row justify-between items-center px-4 py-2 bg-gray-100 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700`}>
-                            <Text style={tw`text-sm text-gray-600 dark:text-gray-400`}>
+                            <Text
+                                style={tw`flex-1 text-sm text-gray-600 dark:text-gray-400`}
+                                numberOfLines={1}>
                                 Replying to @{replyingTo.account.username}
                             </Text>
-                            <TouchableOpacity onPress={cancelReply}>
-                                <Ionicons
-                                    name="close-circle"
-                                    size={20}
-                                    color={isDark ? '#999' : '#999'}
-                                />
-                            </TouchableOpacity>
+                            <View style={tw`flex-row items-center gap-3`}>
+                                {hasVideoReplies && (
+                                    <PressableHaptics
+                                        onPress={() => handleVideoReply(replyingTo)}
+                                        style={tw`flex-row items-center gap-1 rounded-full bg-[#F02C56] px-3 py-1`}
+                                        hitSlop={6}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Reply with a video">
+                                        <Ionicons name="videocam" size={14} color="#fff" />
+                                        <Text style={tw`text-xs font-bold text-white`}>Video</Text>
+                                    </PressableHaptics>
+                                )}
+                                <TouchableOpacity onPress={cancelReply}>
+                                    <Ionicons
+                                        name="close-circle"
+                                        size={20}
+                                        color={isDark ? '#999' : '#999'}
+                                    />
+                                </TouchableOpacity>
+                            </View>
                         </View>
                     )}
                     <View

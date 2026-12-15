@@ -21,6 +21,7 @@ export type AppConfig = {
     starterKits: boolean;
     atomFeeds: boolean;
     hasKlipy: boolean;
+    hasCommentVideoReplies: boolean;
 };
 
 export type FeatureFlag = {

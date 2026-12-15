@@ -1,4 +1,6 @@
+import { CommentReplyOverlay } from '@/components/feed/CommentReplySticker';
 import { XStack } from '@/components/ui/Stack';
+import { commentReplyRouteParams, readCommentReplyParams } from '@/types/commentVideoReply';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
@@ -29,6 +31,7 @@ export default function PreviewScreen() {
     const router = useRouter();
     const params = useLocalSearchParams();
     const { videoPath, duration, isUpload } = params;
+    const reply = useMemo(() => readCommentReplyParams(params), [params]);
     const [selectedSound, setSelectedSound] = useState('');
     const [isSaving, setIsSaving] = useState(false);
     const isFocused = useIsFocused();
@@ -71,6 +74,7 @@ export default function PreviewScreen() {
             params: {
                 videoPath: uri,
                 duration,
+                ...(reply ? commentReplyRouteParams(reply, reply.sticker) : {}),
             },
         });
     };
@@ -130,6 +134,18 @@ export default function PreviewScreen() {
                 style={styles.gradientOverlay}
                 pointerEvents="none"
             />
+
+            {reply && (
+                <CommentReplyOverlay
+                    sticker={reply.sticker}
+                    containerWidth={width}
+                    containerHeight={height}
+                    username={reply.replyUsername}
+                    avatar={reply.replyAvatar}
+                    caption={reply.replyCaption}
+                    hasMedia={reply.replyHasMedia === '1'}
+                />
+            )}
 
             <View style={styles.topBar}>
                 <TouchableOpacity onPress={handleBack} style={styles.topButton}>
